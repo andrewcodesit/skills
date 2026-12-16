@@ -69,7 +69,9 @@ walk straight into.
 Commands, env vars, credential patterns, known flaky tests. Omit when nothing is unusual.
 ```
 
-Fill every section; "None." or "N/A" only where one genuinely doesn't apply.
+Omit a section that has nothing to say instead of writing "None."; keep the doc to roughly 40-80 lines
+and link to the plan, spec, or diff instead of restating them. A cold agent pays for every line on
+every call of the next session, so each line must change what it does first.
 
 ## 3. Write the handoff prompt
 

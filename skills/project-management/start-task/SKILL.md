@@ -40,9 +40,11 @@ still goes through steps 1-3; this section replaces where they run and who runs 
    approval (the way the `plan` skill does, step 6) strictly one per message: wait for the answer
    before asking the next, finishing one task before moving to the next. Never treat one task's
    approval as another's.
-5. **One `foreman` per approved plan**, in the background, briefed with the plan path, the worktree,
-   the project validation commands, and the model from the plan's highest task Risk. The `foreman`
-   takes the place of `execute` for that task.
+5. **`foreman` runs per approved plan**, in the background, each briefed with the plan path, the
+   phases it covers, the worktree, and the project validation commands. Split the plan by risk class
+   and apply the Claude Code model selection in the delegation standard: the standard model for
+   standard-class stretches, the contract model only for a stretch with a `hard` task. Resolve
+   separable contract decisions first. The `foreman` runs take the place of `execute` for that task.
 6. **Reviews from the main thread.** When a `foreman` returns, run the reviews the project's
    `AGENTS.md` requires for the touched paths, then report per task: branch, status, validation, and
    open findings. Commits and MRs go through `/git-publish` from each worktree, only on request.

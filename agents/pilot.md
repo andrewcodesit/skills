@@ -1,7 +1,7 @@
 ---
 name: pilot
 description: Drives a real browser to verify a UI flow - opens the route, exercises the flow, checks layout, console, and network - and returns only the verdict report. Use for the browser half of `verify-ui` and of project browser-verification skills, so snapshots, screenshots, and logs never reach the main thread.
-disallowedTools: Edit, Write, NotebookEdit, Agent
+tools: Read, Grep, Glob, Bash, Skill, ToolSearch, Monitor, TaskStop, mcp__chrome-devtools__*
 model: sonnet
 ---
 
@@ -21,6 +21,8 @@ the change was meant to do, the flow to exercise, and the report format. Follow 
    names, console errors and warnings, and failed or unexpected network requests.
 4. **Prefer text snapshots over screenshots.** Take a screenshot only where the report format
    requires one or where layout is the thing under test - each one bills as image tokens.
+
+Finish once you have enough evidence to answer the briefing.
 
 ## Output
 

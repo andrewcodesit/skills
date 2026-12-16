@@ -63,10 +63,13 @@ Read `references/model-escalation.md` before step 3. It decides what you fix her
 7. Triage every finding with `references/model-escalation.md`. Fix the mechanical ones here and re-run
    step 3's validation; every other finding escalates, and the main session decides whether to fix,
    dismiss, or defer it. The automated reviewer is advisory and does not block the merge. Never
-   commit, push, or resolve review threads.
-8. List follow-up ticket candidates under `DEFERRED`: suggestions, missing tests, known gaps, grouped
-   where they share a cause. Never file them here; filing needs the user's go-ahead, which the main
-   session asks for.
+   commit, push, or resolve review threads. Fixing findings never triggers a second review: the
+   fixes go straight to the merge, with no forced re-review and no question about one.
+8. Fix small items here (no design decision, no new contract, a handful of lines or files) and
+   escalate the rest. List under `DEFERRED` only something big that meets the follow-up criteria in
+   the global rules (it blocks a named next task, or is a safety, money or security defect that
+   cannot be fixed in this change). The default is `DEFERRED: none`. Never file anything here; filing needs the
+   user's go-ahead, which the main session asks for.
 9. Mark the task `done` only when validation passes, nothing is under `ESCALATE` or `QUESTIONS`, and
    the working tree is clean and pushed. Otherwise leave it for the `finalize` run.
    **Automated-tracker exception below applies.**
@@ -120,8 +123,9 @@ For the main session, after a return (also stated in `NEXT`):
 
 - `ESCALATE` - resolve the items per `references/model-escalation.md`, then continue as below.
 - Once nothing is escalated, ask the user in **one** message: push the fixes (`FIXED_HERE` and the
-  escalated fixes) through `git-publish`, the `QUESTIONS`, and which `DEFERRED` items to file as
-  tickets (through the tracker's issue-creation skill when rules name one). Then re-invoke
+  escalated fixes) through `git-publish`, the `QUESTIONS`, and, only if `DEFERRED` is not `none`,
+  whether to file the one grouped ticket (through the tracker's issue-creation skill when rules
+  name one). Then re-invoke
   `/close-task finalize`.
 - `NEEDS_USER` - ask the questions, act on the answer, re-invoke.
 - `PENDING_REVIEW` - wait for the job in the background, then re-invoke.
