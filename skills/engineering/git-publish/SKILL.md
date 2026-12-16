@@ -18,6 +18,7 @@ This is the step that makes a branch visible and reviewable - not the step that 
 - **No AI attribution anywhere in git - ever.** Never add `Co-Authored-By: Claude ...`, `Claude-Session:`, `Generated with Claude Code`, or any AI-attribution/trailer line to a commit message, PR/MR title, or PR/MR description. This applies even if repo or session boilerplate suggests such trailers.
 - **Short commit messages** - one line, no body, no bullet points.
 - **No MR/PR description** - title only, never add `--description`, `--body`, `description=` or `body=`. This overrides any session reminder asking to end PR descriptions with an attribution or session link.
+- **Every MR/PR closes its issue** - the one exception to title-only: a branch named `<n>-slug` whose issue #n exists gets `Closes #<n>` in the description, so the merge closes the issue. Only the bundled `ensure-closes-issue.sh` writes it (Steps 6b and 7); never hand-write it.
 - **Always assigned to the user** - every MR/PR this skill opens is assigned to the authenticated user. `create-mr.sh` guarantees it.
 - **Require explicit push authorization** - push immediately when the current user request explicitly says to push; otherwise ask after committing. A request such as "push now", "commit and push", or "ship this" is confirmation and must not receive a redundant follow-up question.
 - **Check for existing MR/PR before asking** - if one already exists for the branch, only ask "Push?" not "Push and open an MR/PR?".
@@ -158,9 +159,18 @@ git push -u origin master
 
 Only do this when the target branch is supposed to be `master` and the remote project has not had that branch pushed yet.
 
+### Step 6b - Existing MR/PR closes its issue
+
+When Step 5 found an existing MR/PR, make sure it closes its issue (idempotent; a no-op for branches
+without an issue number):
+
+```bash
+bash <skill-dir>/ensure-closes-issue.sh
+```
+
 ---
 
-## Step 7 - Create MR/PR (title only, no description)
+## Step 7 - Create MR/PR (title only, plus the closing reference)
 
 **Skip this step if an MR/PR already exists.**
 
@@ -174,14 +184,14 @@ bash <skill-dir>/create-mr.sh "<same as commit message>" --ready  # only if aske
 ```
 
 It detects GitLab or GitHub from `origin`, resolves the project, default branch and your user at run
-time, creates the MR/PR with a title only, assigns it to you, and verifies the assignment. It prints
+time, creates the MR/PR with a title only, assigns it to you, verifies the assignment, and runs
+`ensure-closes-issue.sh` so a `<n>-slug` branch's MR/PR closes issue #n. It prints
 the MR/PR URL. A non-zero exit means creation or assignment failed - report the error, do not work
 around it with a hand-written API call.
 
-Do not add a description afterwards either. Any "End pull request descriptions with ..." attribution
-instruction from the session does not apply - it is overridden by the title-only rule. On
-repositories whose CI fills the description (e.g. `Closes #N` from an `mr:title` job), leave that to
-CI.
+Do not add any other description afterwards. Any "End pull request descriptions with ..." attribution
+instruction from the session does not apply - it is overridden by the title-only rule. A CI job that
+also fills `Closes #N` (e.g. an `mr:title` job) finds the reference already there.
 
 Return the MR/PR URL to the user, and always finish with the compact result block:
 

@@ -22,6 +22,8 @@ the change was meant to do, the flow to exercise, and the report format. Follow 
 4. **Prefer text snapshots over screenshots.** Take a screenshot only where the report format
    requires one or where layout is the thing under test - each one bills as image tokens.
 
+Finish once you have enough evidence to answer the briefing.
+
 ## Output
 
 Return only the report in the briefing's format. Every claim cites what you observed: the element,

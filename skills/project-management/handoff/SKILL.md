@@ -49,7 +49,7 @@ Completed work, with file paths and line numbers where relevant.
 
 ## Decisions Made
 Non-obvious choices and the reasoning behind them. This section is what stops the next agent from
-re-litigating settled questions, so it always has content.
+re-litigating settled questions.
 
 ## Next Steps
 Ordered and specific - name the file, the function, and the change, so step 1 needs no clarification.
@@ -69,7 +69,9 @@ walk straight into.
 Commands, env vars, credential patterns, known flaky tests. Omit when nothing is unusual.
 ```
 
-Fill every section; "None." or "N/A" only where one genuinely doesn't apply.
+Omit a section that has nothing to say instead of writing "None."; keep the doc to roughly 40-80 lines
+and link to the plan, spec, or diff instead of restating them. A cold agent pays for every line on
+every call of the next session, so each line must change what it does first.
 
 ## 3. Write the handoff prompt
 

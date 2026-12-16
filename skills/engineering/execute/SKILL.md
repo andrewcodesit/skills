@@ -51,10 +51,13 @@ task touching a shared file (index, router, schema, migration list) runs alone a
 whenever in doubt - a wrong parallel run costs more to untangle than a slow serial one.
 
 **Whole-plan handoff first.** When the plan meets the whole-plan handoff threshold in
-`references/delegation.md`, launch one Plan executor for the entire plan instead of splitting it:
-brief it with the plan path, the working directory, the validation commands and the model from the
-plan's highest task Risk, then skip to step 4 and verify its diff exactly as you would a delegated
-task's. A `NEEDS_DECISION` or `BLOCKED` report comes back to you to resolve inline or with the user.
+`references/delegation.md`, launch Plan executor runs instead of splitting per task: brief each with
+the plan path, the phases it covers, the working directory, and the validation commands. Split the
+plan into runs by risk class as `references/delegation.md` describes (standard-class stretches on
+the standard model, only a hard-class stretch on the contract model), and choose each model using
+the current harness binding there. Resolve separable contract decisions first. Then skip to step 4
+and verify each run's diff exactly as you would a delegated task's. Handle `NEEDS_DECISION` and
+`BLOCKED` by cause using the same binding.
 
 **Otherwise inline, within the cap.** Per `references/delegation.md`, a task run gets at most 3
 counted subagents, so the remaining plans run **inline** (done by this agent, in wave order). Spend

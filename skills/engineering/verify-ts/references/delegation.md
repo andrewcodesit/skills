@@ -18,11 +18,16 @@ expensive read that never lands in it. Delegate when that trade is favourable, n
   errors, browser sessions, and any exploration the main thread will never need again. A skill that
   writes its report to `~/.agents/` and prints only a path is the ideal candidate.
 - **Whole-plan handoff.** An approved plan that touches ~5 or more files, or has 3 or more tasks,
-  and whose highest task Risk is `mechanical` or `standard`, goes to one Plan executor for the whole
-  plan, on the model that Risk maps to. The plan file is the briefing, so the handoff costs one cold
-  boot on a cheaper model, and the main thread keeps only the status report and then reviews the
-  diff. Plans with a `contract` task, and plans below the threshold, run inline: the main thread
-  already holds the reasoning a contract task needs, and a small plan costs less inline than a boot.
+  goes to Plan executor runs instead of the main thread. The plan file is the briefing, so a run
+  costs one cold boot, and the main thread keeps only the status reports and then reviews each diff.
+  Split the plan into runs by **risk class** (see Capability by risk): a stretch of phases whose
+  tasks are all standard-class runs on the standard model; only a stretch that contains a
+  hard-class task runs on the contract model. A plan with no hard-class task runs entirely on the
+  standard model. Each run covers a few phases and ends within ~60 calls; the next run starts from
+  the ticked boxes in the plan file. In harnesses where the main thread handles contract work
+  inline, it handles the hard-class stretches it planned itself. Plans below the threshold run
+  inline. For Claude Code, use the binding below to decide which work is ready for handoff and
+  which model executes it.
 - **Design-led work** - a new or reshaped screen or flow, a UX or visual review, or a UI task where
   the quality of the experience is the point - is split in three. The Designer writes the design
   spec (flow, layout per breakpoint, every state, tokens, components, copy) to a file; the
@@ -70,7 +75,7 @@ environment, use the harness's generic subagent with the same briefing and outpu
 | Role | Used for |
 | --- | --- |
 | Searcher | a broad "where is X" sweep |
-| Planner | one plan per task when planning several tasks in parallel (`plan` steps 2, 4, 5) |
+| Planner | one scoped technical decision or one implementation plan per delegated task (`plan` steps 2, 4, 5) |
 | Implementer | one plan task from a briefing pack (`execute`) |
 | Plan executor | one whole approved plan, end to end, in a worktree (parallel tasks) or the task checkout (whole-plan handoff) |
 | Reviewer | read-heavy audits and reviews (`code-review`, `verify-ts`, `tests-audit`, `cleanup`) |
@@ -129,11 +134,30 @@ skill). Where the harness allows a per-task model, assign the least capable mode
 task's Risk, using the harness binding below.
 
 - Raise, never lower, a label the task text contradicts.
-- Never downgrade a review, an audit, or a task touching a named contract.
+- Never downgrade a review, an audit, or a hard-class task (below).
 - A delegated task that returns `NEEDS_CONTEXT` or `BLOCKED` is relaunched one Risk step up before
   you take it inline.
 - With no per-task control, everything runs at the session default; Risk still sets how thorough the
   briefing is and how hard the result is verified.
+
+**Hard class.** A task runs on the contract model only when it is hard-class: it changes behaviour
+whose failure is silent or costly and that the plan's own gates would not catch - auth and
+permissions, money, persisted-data integrity or migrations, concurrency, idempotency or ordering, a
+security boundary - or it settles a design question the plan left open. A `contract` label alone does
+not make a task hard-class: building a contract that Key Contracts already specifies, with a gate
+that checks it, is standard-class work. When the label and this definition disagree, this definition
+wins and the launch line says why. Nearly every real plan carries a `contract` label somewhere, so
+routing on the label alone sends nearly every plan to the most expensive model.
+
+**Quality net for the standard model.** Quality on the cheaper model is held by process: (1) the
+Planner pins every contract and a gate command per phase before execution; (2) the executor stops on
+a red gate and reports `NEEDS_DECISION` rather than inventing; (3) the main thread reviews every
+run's diff, and a diff that touches a hard-class area also gets one `critic` read; (4) escalate on
+evidence - two failed gates on one phase, `NEEDS_DECISION` or `BLOCKED`, or review findings showing a
+misread contract move that phase to the contract model, with the decision made first in the main
+thread when it has the evidence. Check the effect against your own run transcripts (re-launch
+rate, cost per run, context size); if the standard model's re-launch rate climbs clearly above the
+contract model's, tighten this hard-class list instead of reverting wholesale.
 
 ## Claude Code binding
 
@@ -146,26 +170,65 @@ never `general-purpose`, when a role fits.
 | Searcher | `scout` | `haiku` |
 | Planner | `architect` | `opus`, never overridden down |
 | Implementer | `smith` | from Risk, below |
-| Plan executor | `foreman` | from the plan's highest Risk, below |
+| Plan executor | `foreman` | from the highest remaining implementation risk, below |
 | Reviewer | `critic` | `opus`, never overridden down |
 | Refuter | `skeptic` | `opus` |
 | Validator | `gatekeeper` | `haiku` |
 | Browser verifier | `pilot` | `sonnet` |
 | Designer | `michelangelo` | `opus`, never overridden down |
 
-**Main thread.** The interactive session runs on `opus` at the user's effort setting: it orchestrates,
-plans, reviews, and does `contract` work inline. Execution goes down the table above; the main
-thread never switches itself to a cheaper model to implement. A session that is only quick questions
-or lookups may run on `sonnet` (`/model sonnet`, or `claude --model sonnet`).
+**Main thread.** The interactive session defaults to Opus. It owns task breakdown, consequential
+decisions, integration, and final verification. Keep quick lookups and small edits inline when a
+handoff would repeat work the session already holds. Use Haiku for bounded search and validation
+with enough input or output to benefit from isolation. Bundle related routine steps into one
+implementation assignment. Split work only at boundaries with independent ownership and checks.
 
-**Claude Risk to model:** `mechanical` -> `haiku`, `standard` -> `sonnet`,
-`contract` -> `opus`. Set the model on each `smith` launch; one Risk step up means the next model in
-that list.
+**Resolve risk before handing off.** Decide changes to public contracts, permissions, data integrity,
+and consequential failure modes in the main thread when it already has the evidence. Use
+`architect` for a substantial standalone plan or a scoped decision that benefits from isolated
+investigation. Use `michelangelo` for substantial UX decisions and `critic` when an independent
+review is required. Give each specialist the question, relevant files, evidence, and acceptance
+criteria. When only a specific design question is open, ask for a decision scoped to that question.
+
+**Model per implementation assignment.** Default is Sonnet. Route a mechanical step to Haiku and
+everything standard-class, including a `contract` task whose contract the plan already specifies, to
+Sonnet. Opus runs only a hard-class stretch (see Capability by risk): name the hard-class task and
+the reason in the launch line, in one line, before launching `smith` or `foreman` on Opus. Always set
+the model explicitly on each `smith` and `foreman` launch. A whole-plan handoff is split into runs by
+risk class: Sonnet for the standard stretches, Opus only for a stretch that contains a hard-class
+task. Plan authorship and a historical Risk label alone never justify Opus. Keep a separable decision
+in the main thread when it already has the context. Use a single Opus executor when a hard-class
+decision is tightly coupled to the surrounding implementation and splitting would duplicate
+discovery or weaken verification. Sonnet runs at its configured high effort; do not lower it to
+save tokens.
+
+**Run size.** A `foreman` run is a few phases, at most ~60 calls and one risk class, then stops and
+reports; the next run (a continuation, or a fresh agent briefed from the plan's ticked boxes) takes
+the following phases. Agent frontmatter sets `autoCompactWindow: 200000` on `foreman` and
+`michelangelo` so the ceiling above is enforced by the harness, not by memory.
+
+**Designer runs.** `michelangelo` gets one design run and at most one review run per surface;
+feedback goes back by continuing the same agent, not by launching a new one. Its briefing says to
+read canvases and artifacts with targeted `read_file` and to change them with `edit_version`, never a
+full `read_artifact` or a full republish when a small edit does it.
+
+**Limit repeated context.** Brief with discovered paths and symbols, fixed decisions, scope,
+and exact checks. Point to an existing plan or spec and identify the relevant sections. Fetch
+bounded excerpts, targeted diffs, and failure-only output. For browser work, name the flow,
+viewports, and needed evidence up front. Use screenshots when the verdict depends on visual
+evidence. Return findings, changed files, or validation failures with references and keep raw
+logs and tool output in the agent. Once the requested evidence is sufficient, end the run.
+
+**Handle blockers by cause.** This replaces the shared automatic step-up rule in Claude Code.
+Supply missing facts or files and continue the same agent. Resolve permission or environment
+blockers at the source. Resolve a newly discovered consequential decision in the main thread
+when it has the evidence, then continue the same agent with the decision in the brief. Start
+a fresh run only when continuation is unavailable or a specific change in scope, capability,
+or context makes it useful. State what changed before retrying.
 
 **Forked skills.** `close-task` and `git-merge` run forked on `haiku` (`context: fork`, `model: haiku`
 in their frontmatter). What they may fix and how their `ESCALATE` returns are handled is in
-`model-escalation.md`. Never launch `foreman` on `opus`: a plan that needs Opus has a `contract` task
-and runs inline. A `PreToolUse` hook on the Agent tool can enforce this.
+`model-escalation.md`.
 
 **Continuation** uses `SendMessage` to the agent's name. A new `Agent` call is a re-spawn and counts
 against the cap.
@@ -196,17 +259,17 @@ Project `.codex/agents/` definitions take precedence over personal definitions o
 | Role | Agent | Model | Reasoning |
 | --- | --- | --- | --- |
 | Searcher | `scout` | `gpt-6-luna` | `high` |
-| Planner | `architect` | `gpt-6-astra` | `low` |
+| Planner | `architect` | `gpt-6.2-sol` | `high` |
 | Implementer | `smith` | from Risk, below | from Risk |
 | Plan executor | `foreman` | from the plan's highest Risk | from Risk |
-| Reviewer | `critic` | `gpt-6-astra` | `low` |
-| Refuter | `skeptic` | `gpt-6-astra` | `low` |
+| Reviewer | `critic` | `gpt-6.2-sol` | `high` |
+| Refuter | `skeptic` | `gpt-6.2-sol` | `high` |
 | Validator | `gatekeeper` | `gpt-6-luna` | `high` |
-| Browser verifier | `pilot` | `gpt-6.1-sol` | `medium` |
-| Designer | `michelangelo` | `gpt-6-astra` | `low` |
+| Browser verifier | `pilot` | `gpt-6.1-terra` | `medium` |
+| Designer | `michelangelo` | `gpt-6.1-terra` | `medium` |
 
 **Codex Risk to model:** `mechanical` -> `gpt-6-luna` / `high`,
-`standard` -> `gpt-6.1-sol` / `medium`, `contract` -> `gpt-6-astra` / `low`.
+`standard` -> `gpt-6.1-sol` / `medium`, `contract` -> `gpt-6.2-sol` / `high`.
 One Risk step up means the next tier in that list. Never downgrade the fixed specialist models.
 The generator translates Claude model names in descriptions and skill paths for Codex.
 `smith` and `foreman` deliberately omit fixed model and reasoning fields: Codex custom-agent file
@@ -222,11 +285,14 @@ pass the mapped model and reasoning. A task name alone does not load a custom ag
 use `fork_turns="none"` to apply explicit model overrides and preserve cold, bounded briefings.
 Do not silently run all roles on the primary model. If a mapped model is unavailable, report it
 and seek a compatible mapping rather than downgrading a specialist.
+Do not launch an Astra subagent unless the user explicitly authorizes Astra in the current turn.
+If the client hard-pins a named role to Astra, use the configurable spawn fallback with the mapped
+model and role instructions if available. Otherwise handle the role inline and report the limitation.
 
 **Continuation** uses `followup_task` with the earlier agent ID for idle agents, or `send_message`
 for running ones, where those APIs exist. Do not re-spawn to send a follow-up.
 
-**Limits.** `[agents]` enables subagents and caps concurrent spawned threads at 3; the shared
+**Limits.** `[agents]` enables subagents and caps concurrent spawned threads at 2; the shared
 per-task lifetime cap and exemptions above still apply. Subagents inherit parent permissions and
 MCP connections. Claude tool allowlists, denied tools, read-only roles, and the no-nesting rule are
 translated into behavioral instructions; they are not separate Codex sandboxes or equivalent

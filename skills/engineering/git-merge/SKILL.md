@@ -1,6 +1,6 @@
 ---
 name: git-merge
-description: Check the CI pipeline for the current branch's MR/PR, fix any failure with a real (non-hacky) code fix and push it automatically, merge once the pipeline is green, then check out the default branch, pull, and offer to start the next task. Triggered by phrases like "merge this", "get this merged", "fix the pipeline and merge", "git-merge", or "/git-merge".
+description: Check the CI pipeline for the current branch's MR/PR, fix any failure with a real (non-hacky) code fix and push it automatically, merge once the pipeline is green, then check out the default branch, pull, clean up the task's leftover worktree, branches, dev servers and scratch databases, and offer to start the next task. Triggered by phrases like "merge this", "get this merged", "fix the pipeline and merge", "git-merge", or "/git-merge".
 context: fork
 model: haiku
 ---
@@ -9,8 +9,8 @@ model: haiku
 
 Announce at start: `Running git-merge...`
 
-Drive an open MR/PR to green and merge it, then reset the working tree onto the default branch for
-the next task. This skill trades the usual per-step confirmations for speed on a narrow, well-defined
+Drive an open MR/PR to green and merge it, then reset the working tree onto the default branch and clean up
+the task's leftovers (worktree, branches, dev servers, scratch databases) for the next task. This skill trades the usual per-step confirmations for speed on a narrow, well-defined
 path - see **Authorization** before changing how it behaves.
 
 ## How this skill runs
@@ -24,13 +24,16 @@ status itself, as **Continuation** describes. Read `references/model-escalation.
 
 ## Authorization (read first)
 
-Invoking this skill is the user's standing authorization for exactly two normally-gated actions,
+Invoking this skill is the user's standing authorization for exactly three normally-gated actions,
 **scoped to the current branch and its MR/PR only**:
 
 1. Pushing a pipeline-fix commit without asking first. In the forked run this covers only fixes in
    the mechanical class; any other fix escalates, and the main session applies it under this same
    authorization and the same Rules, then pushes it and re-invokes this skill.
 2. Merging the MR/PR once the pipeline is green, without asking first.
+
+3. After a successful merge into the default branch, deleting the leftovers of this task and only
+   those, as **Step 8 - Clean up** defines.
 
 Nothing else is pre-authorized. Force-push, touching any branch other than the current one and the
 default branch in Step 6, editing files unrelated to the failure, and anything the Rules section below
@@ -64,6 +67,9 @@ license to push whatever makes a check pass.
   puts them in front of the user; by the time this skill runs they have already been read and
   dispositioned. If it turns out they haven't been - the job is still running, or its findings were
   never surfaced - stop and hand off to `close-task` rather than merging past a review nobody read.
+  An MR gets one review. Commits pushed after it that only fix its findings need no new review:
+  a review job that skipped them because the earlier note exists is the expected state, so merge
+  without forcing a re-review and without asking about one.
   This job is also the one exception to the false-green rule below: an allowed-to-fail review job does
   not make the pipeline "not green".
 - **Real local validation before every push.** Run the same checks the failing CI job runs (lint,
@@ -234,6 +240,17 @@ gh pr view "$PR_NUMBER" --json mergeable,mergeStateStatus,reviewDecision
 If blocked by anything other than the pipeline (conflicts, unresolved threads, missing approvals,
 branch protection), return `BLOCKED` with exactly what is blocking it, per **Authorization**.
 
+Then make sure the merge closes the branch's issue. Run the `git-publish` skill's bundled script
+(for a user install, `~/.claude/skills/git-publish/ensure-closes-issue.sh`) from any
+checkout of the repository, passing the MR/PR number:
+
+```bash
+bash ~/.claude/skills/git-publish/ensure-closes-issue.sh <mr-iid-or-pr-number>
+```
+
+It adds `Closes #<n>` for a `<n>-slug` branch whose issue exists and does nothing otherwise. A
+non-zero exit is `BLOCKED`: never merge an MR/PR that should close an issue but does not.
+
 ---
 
 ## Step 6 - Merge
@@ -249,8 +266,7 @@ gh pr merge "$PR_NUMBER" --squash   # or --merge / --rebase to match what's enab
 ```
 
 No confirmation prompt before merging, per **Authorization**. Do not pass a source-branch-deletion
-flag unless the user has already indicated they want it - leave that to the repo's own default MR/PR
-settings.
+flag; branch removal is Step 8's job, after the merge is confirmed.
 
 ---
 
@@ -278,7 +294,39 @@ anything without confirmation.
 
 ---
 
-## Step 8 - Hand back
+## Step 8 - Clean up
+
+Runs only after Step 6 merged into the default branch and Step 7 checked it out. If the merge did not
+happen, skip this step entirely and delete nothing. Clean up only what this task created, identified
+by exact name, path, PID or recorded id - never by a broad pattern, never a resource whose origin is
+unknown. Anything you cannot tie to this task is left alone and listed under `CLEANUP` as "left".
+
+Remove, in this order:
+
+1. **Running dev servers and background processes of the task.** Processes whose working directory is
+   inside the task's worktree, or whose PID or port the task recorded. Stop with a normal SIGTERM,
+   re-check after a few seconds, and only then SIGKILL a stuck one. Never kill by process name alone
+   (`pkill node`).
+2. **Throwaway databases.** Only a scratch database, schema or container the task itself created for
+   validation, recorded by exact name in the plan, handoff or run output, and confirmed local and
+   disposable (a loopback or container target created for this task). Never a remote, shared,
+   staging, preview or production database, and never one whose name merely looks disposable. If the
+   target cannot be confirmed from a recorded name, do not drop it: list it under `CLEANUP` as "left".
+3. **The task's worktree.** Run the removal from the main checkout (the first path in
+   `git worktree list`), never from inside the worktree being removed, then
+   `git worktree remove <path>`. Without `--force`: a worktree with
+   uncommitted or untracked work is not removed, it is reported as "left" with the reason.
+4. **The merged branch.** Confirm the PR/MR is merged and the branch tip equals the merged head
+   SHA, then delete the local branch (`git branch -D`, needed because squash and rebase merges leave
+   it looking unmerged to `git branch -d`). Delete the remote branch only if the platform did not
+   already (`git push origin --delete <branch>`), and only that branch. Then `git fetch --prune`.
+   Never delete the default branch or any branch that is not this task's.
+
+A cleanup failure never changes `STATUS: MERGED`; report it under `CLEANUP` and continue.
+
+---
+
+## Step 9 - Hand back
 
 The merge is done. Set `NEXT` to offer the user `/start-task`; the main session makes the offer and,
 if accepted, invokes `start-task` inline. Never launch it from here.
@@ -298,6 +346,7 @@ FIXED_HERE: <what failed - the fix - files - commit sha> | none
 ESCALATE: <job or file:line - error - condition it failed> | none
 CYCLES: <fix-push-recheck cycles used>/3
 BRANCH: <default branch checked out and pulled | still on <branch>>
+CLEANUP: <removed: worktree, branches, processes, databases | left: item - reason> | none
 QUESTIONS: <lettered choices for the user> | none
 CONTEXT: <job URLs, reproduction commands> | none
 NEXT: <the continuation step below that applies>
