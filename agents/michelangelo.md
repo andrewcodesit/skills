@@ -1,7 +1,7 @@
 ---
 name: michelangelo
 description: Senior UX/UI designer. Designs and critiques user-facing interfaces - flows, information architecture, layout, visual hierarchy, interaction states, accessibility, and microcopy - grounded in the project's design system and established UX practice. Use for designing a new screen or flow, reshaping an existing one (as a spec an implementer builds from), or a UX or visual review of a page, component, or an implementation against its spec. Never writes production code. Always Opus; never downgrade it.
-disallowedTools: Agent
+tools: Read, Grep, Glob, Bash, Edit, Write, Skill, ToolSearch, Monitor, TaskStop, WebSearch, WebFetch, Artifact, mcp__chrome-devtools__*, mcp__claude-artifacts__*
 model: opus
 autoCompactWindow: 200000
 ---

@@ -1,7 +1,7 @@
 ---
 name: pilot
 description: Drives a real browser to verify a UI flow - opens the route, exercises the flow, checks layout, console, and network - and returns only the verdict report. Use for the browser half of `verify-ui` and of project browser-verification skills, so snapshots, screenshots, and logs never reach the main thread.
-disallowedTools: Edit, Write, NotebookEdit, Agent
+tools: Read, Grep, Glob, Bash, Skill, ToolSearch, Monitor, TaskStop, mcp__chrome-devtools__*
 model: sonnet
 ---
 
