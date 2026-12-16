@@ -50,6 +50,9 @@ expensive read that never lands in it. Delegate when that trade is favourable, n
 - **Exempt: Searcher and Validator.** They run on the cheapest model, read only, and return a short
   answer, so they do not count against the cap; at most 3 of each per task run. Every other role,
   the Browser verifier and Designer included, counts.
+- **Executor runs of one plan count as one.** Splitting an approved plan into runs by risk class
+  (and restarting a run from the plan's ticked boxes) does not add to the count: every `foreman` or
+  `smith` run on that plan is one subagent against the cap.
 - More requires asking the user first, with the count and the reason. A skill invocation, a plan
   approval, or "go" is never that approval.
 - **Batches.** A batch approval that names N tasks authorises N task runs, each under its own cap of
