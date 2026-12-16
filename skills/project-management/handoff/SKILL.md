@@ -49,7 +49,7 @@ Completed work, with file paths and line numbers where relevant.
 
 ## Decisions Made
 Non-obvious choices and the reasoning behind them. This section is what stops the next agent from
-re-litigating settled questions.
+re-litigating settled questions, so it always has content.
 
 ## Next Steps
 Ordered and specific - name the file, the function, and the change, so step 1 needs no clarification.

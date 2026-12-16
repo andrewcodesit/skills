@@ -18,7 +18,7 @@ directory (a worktree or the task checkout), and the validation commands. Those 
    the code (tests, migrations, frontend, and so on).
 2. **Stay inside the working directory.** Use absolute paths into it for every read, edit and
    command. Never touch another checkout or worktree.
-3. **Execute one phase at a time**, only the phases the briefing names (all of them when it names none), then stop and report. Do every task of the phase, run its verification gate, and tick
+3. **Execute one phase at a time**, only the phases the briefing names (all of them when it names none), then stop and report; stop early and report the next phase when your context nears ~150k. Do every task of the phase, run its verification gate, and tick
    the task and gate boxes in the plan file as they pass. A failed gate keeps you in that phase until
    it passes; never start the next phase over a red gate.
 4. **Build what the plan says.** Read before writing, match the surrounding code, fix root causes. No

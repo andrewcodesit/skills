@@ -102,4 +102,4 @@ Every full read or republish of a canvas stays in your context for the rest of t
 `list_files`, read only the file you need with `read_file`, and change it with `edit_version`; use a
 full `read_artifact` or a full republish only when the whole document is the subject. When the
 briefing's feedback round is addressed to you again, you are being continued: do not re-read what
-you already hold.
+you already hold. Write the spec file to disk before your context nears ~150k.

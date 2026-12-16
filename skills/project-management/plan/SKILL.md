@@ -191,6 +191,14 @@ code that does not exist yet, so when unsure, declare the dependency.
 - `contract` - the task touches something in Key Contracts or Pre-mortem, crosses layers, or involves
   ordering, state, concurrency, idempotency, auth, or a design question the plan left open.
 
+Mark a task `hard` in its Risk cell, with a one-line reason, when its silent failure would be costly
+in a way the plan's gates may not catch: auth and permissions, money, persisted-data integrity or
+migrations, concurrency, idempotency or ordering, a security boundary, an external API or webhook
+contract, third-party side effects, personal data or deletion, shutdown and retry behaviour, cache
+invalidation, or a design question you left open. Only `hard` tasks run on the most capable model;
+everything else, including a `contract` task whose contract this plan fully specifies, runs on the
+standard one.
+
 Classify by what the task can silently break, not by how much typing it involves. A one-line change
 to a sort comparator or an auth guard is `contract`. Never name a model in the plan - the executing
 agent maps Risk to capability through the one binding in `references/delegation.md`, and

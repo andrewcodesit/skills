@@ -23,8 +23,8 @@ expensive read that never lands in it. Delegate when that trade is favourable, n
   Split the plan into runs by **risk class** (see Capability by risk): a stretch of phases whose
   tasks are all standard-class runs on the standard model; only a stretch that contains a
   hard-class task runs on the contract model. A plan with no hard-class task runs entirely on the
-  standard model. Each run covers a few phases and ends within ~60 calls; the next run starts from
-  the ticked boxes in the plan file. In harnesses where the main thread handles contract work
+  standard model. Each run covers a few phases and stops before its context reaches ~150k; the next
+  run starts fresh from the ticked boxes in the plan file. In harnesses where the main thread handles contract work
   inline, it handles the hard-class stretches it planned itself. Plans below the threshold run
   inline. For Claude Code, use the binding below to decide which work is ready for handoff and
   which model executes it.
@@ -141,12 +141,15 @@ task's Risk, using the harness binding below.
   briefing is and how hard the result is verified.
 
 **Hard class.** A task runs on the contract model only when it is hard-class: it changes behaviour
-whose failure is silent or costly and that the plan's own gates would not catch - auth and
-permissions, money, persisted-data integrity or migrations, concurrency, idempotency or ordering, a
-security boundary - or it settles a design question the plan left open. A `contract` label alone does
-not make a task hard-class: building a contract that Key Contracts already specifies, with a gate
-that checks it, is standard-class work. When the label and this definition disagree, this definition
-wins and the launch line says why. Nearly every real plan carries a `contract` label somewhere, so
+whose failure is silent or costly - auth and permissions, money, persisted-data integrity or
+migrations, concurrency, idempotency or ordering, a security boundary, an external API or webhook
+contract, third-party side effects, personal data or deletion, shutdown and retry behaviour, cache
+invalidation - or it settles a design question the plan left open. These categories are hard-class
+whether or not a gate exists, because the executor often writes the gate itself. The Planner marks
+such a task `hard` with a one-line reason in the plan (see the `plan` skill), so routing is read from
+the plan, not decided at launch. A `contract` label alone does not make a task hard-class: building a
+contract that Key Contracts already specifies, outside those categories, is standard-class work.
+When the label and this definition disagree, this definition wins and the launch line says why. Nearly every real plan carries a `contract` label somewhere, so
 routing on the label alone sends nearly every plan to the most expensive model.
 
 **Quality net for the standard model.** Quality on the cheaper model is held by process: (1) the
@@ -170,7 +173,7 @@ never `general-purpose`, when a role fits.
 | Searcher | `scout` | `haiku` |
 | Planner | `architect` | `opus`, never overridden down |
 | Implementer | `smith` | from Risk, below |
-| Plan executor | `foreman` | from the highest remaining implementation risk, below |
+| Plan executor | `foreman` | from the risk class of its stretch, below |
 | Reviewer | `critic` | `opus`, never overridden down |
 | Refuter | `skeptic` | `opus` |
 | Validator | `gatekeeper` | `haiku` |
@@ -202,10 +205,13 @@ decision is tightly coupled to the surrounding implementation and splitting woul
 discovery or weaken verification. Sonnet runs at its configured high effort; do not lower it to
 save tokens.
 
-**Run size.** A `foreman` run is a few phases, at most ~60 calls and one risk class, then stops and
-reports; the next run (a continuation, or a fresh agent briefed from the plan's ticked boxes) takes
-the following phases. Agent frontmatter sets `autoCompactWindow: 200000` on `foreman` and
-`michelangelo` so the ceiling above is enforced by the harness, not by memory.
+**Run size.** A `foreman` run is a few phases of one risk class, sized by context (stop before
+~150k), then reports. Start the next run fresh from the plan's ticked boxes. Continue the same agent
+only within ~5 minutes of its last call or while its context is under ~100k: a subagent's prompt
+cache lives 5 minutes, so a later continuation re-writes its whole context at full price.
+`autoCompactWindow: 200000` in the `foreman` and `michelangelo` frontmatter is a backstop that stops
+runaway growth; it does not replace the ~150k handoff rule above. `michelangelo` writes its spec
+file before ~150k, because an auto-summary loses design detail.
 
 **Designer runs.** `michelangelo` gets one design run and at most one review run per surface;
 feedback goes back by continuing the same agent, not by launching a new one. Its briefing says to
@@ -261,7 +267,7 @@ Project `.codex/agents/` definitions take precedence over personal definitions o
 | Searcher | `scout` | `gpt-6-luna` | `high` |
 | Planner | `architect` | `gpt-6.2-sol` | `high` |
 | Implementer | `smith` | from Risk, below | from Risk |
-| Plan executor | `foreman` | from the plan's highest Risk | from Risk |
+| Plan executor | `foreman` | from the risk class of its stretch | from Risk |
 | Reviewer | `critic` | `gpt-6.2-sol` | `high` |
 | Refuter | `skeptic` | `gpt-6.2-sol` | `high` |
 | Validator | `gatekeeper` | `gpt-6-luna` | `high` |
